@@ -1,0 +1,6 @@
+# built, or only of use on the computer it was made on
+.build/
+dist/
+# only finished releases
+release/*
+!release/CanvasAPI-1.0.0.zip
