@@ -96,6 +96,26 @@ if hasCanvas then x, y, alpha = Canvas.place("my_mod_msg_" .. m.number, x, y, w,
 
 Alpha is 1 except while an element fades because there is no room, and in scripts on the first frame or two of a new element, where it is 0 until the place is known. At 0 the place is far off the screen, so drawing there is harmless. Multiply it into the element's own alpha for a smooth fade.
 
+## Update notices
+
+Add this when the mod has releases on GitHub. CanvasAPI asks once per start and shows name, versions and address for ten seconds when there is a newer release. The mod does no networking and draws nothing for it.
+
+```cpp
+// in the HUD callback; calling it every frame is fine
+static auto update = (void(*)(const char*, const char*, const char*))GetProcAddress(GetModuleHandleA("CanvasAPI.asi"), "canvasapi_update");
+if (update && checkForUpdates) update("My Mod", MY_VERSION, "https://github.com/you/my-mod");
+```
+
+```lua
+-- once, at the top of the script
+if hasCanvas and Canvas.update and checkForUpdates then Canvas.update("My Mod", VERSION, "https://github.com/you/my-mod") end
+```
+
+- **Give the player a switch.** `checkForUpdates` is a saved setting of the mod, on by default, shown in its settings menu as "Check for updates". Off means the call is not made.
+- **Use the mod's one version constant,** the same as in its release. Release tags are the version, such as `v1.2.0`. Drafts and pre-releases do not count.
+- **Only `https://github.com/owner/project`** is accepted.
+- CanvasAPI before 1.1.0 does not have it, which is what the checks for `update` and `Canvas.update` are for.
+
 ## Clickable parts
 
 Hit-test against the place, never the wish. When the test runs outside the HUD callback, store the last place there.
@@ -125,6 +145,7 @@ In C++ the two lines have no options. When `label`, `priority` or `max_w` / `max
 | `canvas` is always null | Looked up before the plugins were loaded, or `CanvasAPI.asi` was renamed |
 | Player's order is lost after an update | The key changed |
 | Other parts of the mod overlap again | They do not ask, see "All or nothing per file" |
+| No update notice | Look for the mod's name in `vise.log`; the project needs a published release |
 | Never moves | It wants a free place, which is right. Test with the demo panel |
 
 How places are chosen, and the limits: [docs/DETAILS.md](docs/DETAILS.md).

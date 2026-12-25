@@ -1,4 +1,4 @@
-# CanvasAPI 1.0.1
+# CanvasAPI 1.1.0
 
 **The shared layout framework for VISE HUD mods.** Every mod says what it wants to show and where. CanvasAPI gives each one its own place, so mods do not cover each other, do not fight over a corner, and get out of the way when the game has something important to show.
 
@@ -21,6 +21,7 @@ Two lines add it to a mod. It is optional: without CanvasAPI installed, the mod 
 - **Smooth.** Everything slides or fades in 0.2 seconds. Something new first appears in its final place, without a flash.
 - **The player decides.** F11 opens one menu for all mods: order, corner, spacing, panels or messages first, leave alone or hide. Choices are remembered.
 - **Works with mods that never heard of it.** Small, steady HUD parts are recognised and arranged too.
+- **Says when there is an update.** A short notice at the start, for CanvasAPI and for every mod that adds [one call](#update-notices). Can be switched off.
 - **C++ and Luau.** The same two lines, the same rules, one screen.
 
 ## See it
@@ -51,7 +52,7 @@ Two lines add it to a mod. It is optional: without CanvasAPI installed, the mod 
 
 - A new layout is worked out only when something changed.
 - The game's interface is looked at once for all mods, 20 times a second at most, so no mod needs its own check.
-- Three small files. No game files are changed and nothing is sent online. What it hooks into in VISE is [written down](docs/DETAILS.md#vise).
+- Three small files. No game files are changed. It goes online only to ask GitHub for the latest version, [once per start](docs/DETAILS.md#update-check). What it hooks into in VISE is [written down](docs/DETAILS.md#vise).
 
 How this was measured: [docs/DETAILS.md](docs/DETAILS.md#cost).
 
@@ -170,10 +171,35 @@ The drawing code did not change. You say where you would like to be and how larg
 
 Small, still panels are often arranged even if you add nothing, because CanvasAPI recognises them. The two lines make it exact, right from the first frame, and independent of guessing.
 
+## Update notices
+
+Let your players know about a new version. CanvasAPI looks up your latest GitHub release once per start and, when it is newer, shows this on the right for ten seconds:
+
+```
+My Mod
+1.0.0 -> 1.1.0
+Get updates @ https://github.com/you/my-mod
+```
+
+C++, in your HUD callback:
+
+```cpp
+static auto update = (void(*)(const char*, const char*, const char*))GetProcAddress(GetModuleHandleA("CanvasAPI.asi"), "canvasapi_update");
+if (update && checkForUpdates) update("My Mod", "1.0.0", "https://github.com/you/my-mod");
+```
+
+Luau, once, at the top of the script:
+
+```lua
+if hasCanvas and Canvas.update and checkForUpdates then Canvas.update("My Mod", "1.0.0", "https://github.com/you/my-mod") end
+```
+
+`checkForUpdates` is a setting of your mod, on by default, so that players can switch it off in its menu. Name your releases after the version, such as `v1.1.0`.
+
 ## Install it to play
 
 1. Close the game.
-2. Download [CanvasAPI-1.0.1.zip](release/CanvasAPI-1.0.1.zip), and copy its `plugins` and `scripts` folders into the `bin` folder that has `vise_core.dll`.
+2. Download [CanvasAPI-1.1.0.zip](release/CanvasAPI-1.1.0.zip), and copy its `plugins` and `scripts` folders into the `bin` folder that has `vise_core.dll`.
 3. In the game, press F11.
 
 Keep the file names as they are. Settings, controller and removing it: [docs/DETAILS.md](docs/DETAILS.md).

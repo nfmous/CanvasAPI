@@ -12,7 +12,6 @@ For VISE 0.9.8 with game build 1.0.2.1. Start with the [README](../README.md); t
 - [Limits](#limits)
 - [Cost](#cost)
 - [When something looks wrong](#when-something-looks-wrong)
-- [Changes](#changes)
 
 ## What it does
 
@@ -24,7 +23,7 @@ For VISE 0.9.8 with game build 1.0.2.1. Start with the [README](../README.md); t
 - **Includes mods that never heard of it.** Small, steady HUD parts of other mods are recognised and arranged too. Authors who want full control add two lines.
 - **Leaves the player in charge.** A menu sets the order, the corner, and whether something is arranged, left alone or hidden. Choices are remembered.
 
-It draws nothing itself except its menu. It does not change game files, patch game or VISE code, or go online.
+It draws nothing itself except its menu and notices about updates. It does not change game files, or patch game or VISE code. It goes online only for the [update check](#update-check).
 
 ## For players
 
@@ -66,11 +65,20 @@ The menu writes `plugins\CanvasAPI.ini`, about half a second after a change. Edi
 | Persistent on top | `PersistentFirst` | 1 | 1: what stays keeps the edge, at the top in the top corners and at the bottom in the bottom corners, and messages come after it. 0: messages have the edge |
 | Make way for the game | `Popups` | 1 | Notices and prompts push mods aside |
 | Arrange other mods too | `Capture` | 1 | Also arranges mods without the two lines, and makes way for open menus |
+| Check for updates | `Updates` | 1 | Asks GitHub once per start whether there are new versions. 0: nobody is asked, also not for other mods |
 | Space between | `Gap` | 8 | Pixels on a 1080 line screen; grows with the resolution |
 | Distance from the edge | `Margin` | 24 | Used when always lining up |
 | | `MenuKey` | 122 | Windows key code, 122 is F11 |
 
 `[Elements]` holds one line per remembered element: key, name, order, corner, and arrange / leave alone / hide.
+
+### Update check
+
+Once per start, CanvasAPI asks GitHub for the name of the latest release: its own, and that of each mod that uses this through it. When it is newer, a notice on the right shows the mod's name, both versions and the address, for ten seconds. It appears towards the end of loading. Nothing is downloaded or installed.
+
+The question is an ordinary request to `https://github.com/<owner>/<project>/releases/latest`. As with any visit to a site, GitHub sees your internet address. Nothing about you, the game or your mods is added, except which project is asked about. Without a connection nothing is shown, and the game never waits for an answer.
+
+Switch it off for everything in the F11 menu, or for one mod in that mod's own settings if it has the switch.
 
 ## For mod authors
 
@@ -204,7 +212,10 @@ In the game, on average over one minute each: 1.5 us per frame, and 73 to 106 us
 
 | Line | Means |
 |---|---|
-| `ready 1.0.1` | Loaded |
+| `ready 1.1.0` | Loaded |
+| `<mod> 1.0.0 -> 1.1.0` | There is a newer version |
+| `no answer about updates for <mod>` | No connection, or the project has no release |
+| `cannot check <mod> for updates` | The mod gave no usable version or address |
 | `sees the game's interface` | Mods make way for notices |
 | `this game build is not known, so pop-ups are not seen` | They do not; the rest works |
 | `loaded after <plugins>, so what they draw cannot be captured` | Those plugins load earlier: the file was renamed, or their names sort first |

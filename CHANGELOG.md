@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.0 (25 December 2026)
+
+**New**
+
+- When there is a newer version of CanvasAPI, a notice on the right says so for ten seconds at the start. It is looked up on GitHub, once per start.
+- Other mods can use the same notice with one call.
+- "Check for updates" in the F11 menu switches it off, for all of them.
+
 ## 1.0.1 (24 December 2026)
 
 **Fixed**

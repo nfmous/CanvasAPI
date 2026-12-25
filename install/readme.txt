@@ -20,3 +20,7 @@ Close the game and delete these from "bin":
   plugins\CanvasAPI.asi
   plugins\CanvasAPI.ini
   scripts\lib\canvasapi.luau
+
+ONLINE
+Once per start it asks GitHub whether there is a newer version. To switch that off:
+F11, "Check for updates".

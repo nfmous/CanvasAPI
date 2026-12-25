@@ -114,6 +114,12 @@ function Canvas.hide(key: string)
     local it = items[key]
     if it and it.on then it.seen, it.idle = -99, 99 end
 end
+-- Shows a notice when this project has a newer release than version. Call it once, at the top of the
+-- script. url is the project's address, https://github.com/owner/project.
+function Canvas.update(name: string, version: string, url: string)
+    local function part(s: string): string return string.sub(string.gsub(s, "[%c|\"\\]", " "), 1, 200) end
+    pcall(vise.events.emit, "canvasapi.v1.update", part(name) .. "|" .. part(version) .. "|" .. part(url))
+end
 -- Whether CanvasAPI is installed and answering.
 function Canvas.active(): boolean
     return heard >= ticked - 5

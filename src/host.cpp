@@ -61,7 +61,7 @@ fs::path pathOf(HMODULE m) {
 
 recursive_mutex gate; // everything below
 Layout layout;
-bool popups = true, scripts = false, caught = false, stopped = false;
+bool popups = true, updates = true, scripts = false, caught = false, stopped = false;
 int menuKey = 122;
 uint64_t gameBase = 0;
 #include "capture.hpp"
@@ -92,6 +92,7 @@ void save() {
        "round\nPersistentFirst = "
     << int(layout.persistentFirst) << "\n; 1 make way for what the game shows\nPopups = " << int(popups)
     << "\n; 1 also arrange mods that do not use CanvasAPI\nCapture = " << int(capture::on)
+    << "\n; 1 ask GitHub at the start whether there are new versions\nUpdates = " << int(updates)
     << "\n; Space between things, and to the screen's edge when lined up. Pixels at 1080 lines\nGap = " << layout.gap
     << "\nMargin = " << layout.margin
     << "\n\n[Elements]\n; key | name | place in the order, -1 none | corner, -1 automatic | 0 arrange 1 leave alone 2 "
@@ -164,6 +165,8 @@ void load() {
       popups = v != 0;
     else if (k == "Capture")
       capture::on = v != 0;
+    else if (k == "Updates")
+      updates = v != 0;
     else if (k == "Gap")
       layout.gap = float(clamp(v, 0., 100.));
     else if (k == "Margin")
@@ -379,6 +382,8 @@ float __cdecl option(const char *name, float v, int32_t write) {
       popups = v != 0;
     if (n == "Capture")
       capture::on = v != 0;
+    if (n == "Updates")
+      updates = v != 0;
     if (n == "Gap")
       layout.gap = clamp(v, 0.f, 100.f);
     if (n == "Margin")
@@ -389,6 +394,7 @@ float __cdecl option(const char *name, float v, int32_t write) {
          : n == "PersistentFirst" ? layout.persistentFirst
          : n == "Popups"          ? popups
          : n == "Capture"         ? capture::on
+         : n == "Updates"         ? updates
          : n == "Gap"             ? layout.gap
          : n == "Margin"          ? layout.margin
          : n == "MenuKey"         ? menuKey

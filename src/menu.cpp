@@ -2,13 +2,17 @@
 // A plugin of its own, so that a menu hub lists it like any other mod with a menu.
 #define NOMINMAX
 #include <windows.h>
+#include <winhttp.h>
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <map>
+#include <memory>
 #include <mutex>
 #include <string>
+#include <thread>
 #include <vector>
 #include <vise.h>
 #include "canvasapi.h"
@@ -18,6 +22,7 @@ namespace {
 using namespace std;
 vise_host_api_v1 api{};
 vise_str_view_t view(const char *s) { return {s, strlen(s)}; }
+#include "updates.hpp"
 mutex gate;
 vector<uint32_t> pressed;
 bool open = false;
@@ -44,6 +49,7 @@ constexpr Option options[] = {
      Checkbox},
     {"Gap", "Space between", "Pixels at 1080 lines.", Number, 40, 2},
     {"Margin", "Distance from the edge", "Used when always lining up.", Number, 100, 4},
+    {"Updates", "Check for updates", "Asks GitHub once at the start, for CanvasAPI and for mods that ask through it.", Checkbox},
 };
 constexpr int Fixed = int(size(options));
 
@@ -160,7 +166,10 @@ void VISE_CALL onHud(void *, const vise_draw_api_v1 *d) {
         press(k & 0xffff, k >> 16);
     now.clear();
   }
-  if (!open || d->size < offsetof(vise_draw_api_v1, measure_text_px) + sizeof(void *))
+  if (d->size < offsetof(vise_draw_api_v1, measure_text_px) + sizeof(void *))
+    return;
+  updates::draw(d);
+  if (!open)
     return;
   refresh();
   auto *a = canvasapi::api();
@@ -231,7 +240,20 @@ void VISE_CALL onHud(void *, const vise_draw_api_v1 *d) {
   p.text(28, H - 58, help, 16, .7f);
   p.text(28, H - 32, "Esc: close.  Controller: D-pad, A, B, and LB or RB held for the order.", 16, .5f);
 }
+// From scripts: "name|version|address".
+void VISE_CALL onUpdate(void *, vise_str_view_t, vise_str_view_t p) {
+  if (p.len < 2 || p.data[0] != '"')
+    return;
+  const string s(p.data + 1, p.len - 2);
+  const size_t a = s.find('|'), b = a == string::npos ? a : s.find('|', a + 1);
+  if (b != string::npos)
+    updates::ask(s.substr(0, a).c_str(), s.substr(a + 1, b - a - 1).c_str(), s.substr(b + 1).c_str());
+}
 void VISE_CALL onTick(void *, double) {
+  updates::tick([](const string &s) {
+    if (api.log)
+      api.log(api.ctx, VISE_LOG_INFO, view(("CanvasAPI: " + s).c_str()));
+  });
   if (!open)
     return;
   // Keys and controller are for the menu, so ask the input hook, if there is one, to keep them from the game.
@@ -239,7 +261,7 @@ void VISE_CALL onTick(void *, double) {
     if (auto block = (void(__cdecl *)(unsigned))GetProcAddress(hook, "blockGameInput"))
       block(1 | 2);
 }
-vise_handle_t hKey{}, hHud{}, hTick{}, hPad{}, hOldPad{};
+vise_handle_t hKey{}, hHud{}, hTick{}, hPad{}, hOldPad{}, hUpdate{};
 } // namespace
 // The whole of CanvasAPI in one call, for mods that want no header. It is here and not in
 // the host because this file's name has no "!!!" in it and will not change.
@@ -266,6 +288,11 @@ extern "C" __declspec(dllexport) float __cdecl canvasapi_place(const char *key, 
   *x += out[0], *y += out[1];
   return out[2];
 }
+// Shows a notice when this project has a newer release than version, once per start. For any mod, from any
+// thread; calling it every frame is fine. url is the project's address, https://github.com/owner/project.
+extern "C" __declspec(dllexport) void __cdecl canvasapi_update(const char *name, const char *version, const char *url) {
+  updates::ask(name, version, url);
+}
 VISE_PLUGIN_ENTRY(const vise_host_api_v1 *host, vise_plugin_info_v1 *info) {
   if (!host || !info || host->abi_major != 1 ||
       host->size < offsetof(vise_host_api_v1, unregister_key) + sizeof(void *))
@@ -277,11 +304,14 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1 *host, vise_plugin_info_v1 *info) {
     return VISE_ERR_UNAVAILABLE;
   api.subscribe_event(api.ctx, view("onebind.v1.pad"), onPad, nullptr, &hPad);
   api.subscribe_event(api.ctx, view("modhub.v1.pad"), onPad, nullptr, &hOldPad); // its name before
+  api.subscribe_event(api.ctx, view("canvasapi.v1.update"), onUpdate, nullptr, &hUpdate);
+  updates::ask("CanvasAPI", CANVASAPI_VERSION, CANVASAPI_HOME);
   return VISE_OK;
 }
 VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1 *) {
   open = false;
-  for (auto h : {hPad, hOldPad})
+  updates::stopping = true;
+  for (auto h : {hPad, hOldPad, hUpdate})
     if (vise_handle_valid(h))
       api.unsubscribe_event(api.ctx, h);
   if (vise_handle_valid(hTick))
