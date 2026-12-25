@@ -505,7 +505,7 @@ string everyTick() {
   static double scanned = -9;
   if (any && popups && layout.W > 0 && now - scanned >= .05) {
     scanned = now;
-    static vector<Rect> found;
+    static vector<Obstacle> found;
     const double t = Dev ? seconds() : 0;
     int was = ui::ready;
     found.clear();

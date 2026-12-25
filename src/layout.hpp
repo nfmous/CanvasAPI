@@ -26,6 +26,11 @@ struct Rect {
            h < 1e5f;
   }
 };
+// Something to keep clear of. With an id it is known again after it moved.
+struct Obstacle {
+  Rect r;
+  uint64_t id = 0;
+};
 enum Corner { Auto = -1, TopLeft, Top, TopRight, BottomLeft, Bottom, BottomRight, Corners };
 enum Manage { Arrange, LeaveAlone, Hide };
 enum Mode { WhenOverlapping, AlwaysLineUp };
@@ -63,7 +68,7 @@ struct Spot {
 };
 
 constexpr float Off = -20000; // an element with no room is drawn here, out of sight
-constexpr double SlideTime = .2, ShrinkWait = .5, GoneWait = .5, ClearWait = .5, SettleWait = 3;
+constexpr double SlideTime = .2, ShrinkWait = .5, GoneWait = .5, ClearWait = .5, SettleWait = 1;
 constexpr float NearEnough = 150; // at 1080 lines: how much too far something may stay for that long
 
 class Layout {
@@ -143,18 +148,29 @@ public:
     auto live = std::remove_if(blocks.begin(), blocks.end(), [&](auto &b) { return now - b.seen >= ClearWait; });
     if (live != blocks.end()) {
       blocks.erase(live, blocks.end());
-      dirty = true;
+      dirty = gone = true;
     }
   }
   // What the game itself shows, and open menus of mods. Going away counts only after a moment.
-  void obstacles(const std::vector<Rect> &now_, double now) {
-    for (auto &r : now_) {
-      auto old = std::find_if(blocks.begin(), blocks.end(), [&](auto &b) { return b.r.close(r, 3); });
-      if (old != blocks.end())
-        old->seen = now;
-      else
-        blocks.push_back({r, now}), dirty = true;
+  void obstacles(const std::vector<Obstacle> &now_, double now) {
+    for (auto &o : now_) {
+      auto old = std::find_if(blocks.begin(), blocks.end(), [&](auto &b) { return o.id && b.id == o.id; });
+      if (old == blocks.end())
+        old = std::find_if(blocks.begin(), blocks.end(), [&](auto &b) { return b.r.close(o.r, 3); });
+      if (old == blocks.end()) {
+        blocks.push_back({o.r, now, o.id}), dirty = true;
+        continue;
+      }
+      old->seen = now, old->id = o.id;
+      if (!old->r.close(o.r, 1)) // it moved: where it was is free at once
+        old->r = o.r, dirty = true;
     }
+  }
+  void obstacles(const std::vector<Rect> &now_, double now) {
+    std::vector<Obstacle> all;
+    for (auto &r : now_)
+      all.push_back({r});
+    obstacles(all, now);
   }
   size_t obstacleCount() const { return blocks.size(); }
   const Rect &obstacle(size_t i) const { return blocks[i].r; }
@@ -246,12 +262,14 @@ public:
       }
       give(*e, fits ? spot.x - e->held.x : e->dx, fits ? spot.y - e->held.y : e->dy, fits, now);
     }
+    gone = false;
   }
 
 private:
   struct Block {
     Rect r;
     double seen;
+    uint64_t id;
   };
   struct Placed {
     Rect home, spot;
@@ -259,6 +277,7 @@ private:
     bool toast;
   };
   std::vector<Block> blocks;
+  bool gone = false; // one of them went since the last layout
 
   bool before(const Element *a, const Element *b) const {
     if (a->toast != b->toast)
@@ -309,14 +328,16 @@ private:
     e.shown = shown;
     e.version++;
   }
-  // Pushed away by several notices, one of which goes: stay for a while instead of moving with every
-  // change. Not when that is far too far, and not for good: one notice may stay for minutes, as a call does.
+  // Pushed away by several notices, one of which goes: stay for a moment instead of moving with every
+  // change. Not when one only moved, not when that is far too far, and not for good: one notice may stay for minutes, as a call does.
   void stay(Element &e, const Rect &home, int c, const std::vector<Rect> &taken, size_t notices, double settleAt,
             double now, Rect &spot) const {
     const Rect old{e.held.x + e.dx, e.held.y + e.dy, e.held.w, e.held.h};
     const float was = old.y - home.y, is = spot.y - home.y;
     if (std::fabs(old.x - spot.x) > .5f || was * is <= 0 || std::fabs(was) <= std::fabs(is) + .5f || old.y < -.5f ||
         old.b() > H + .5f || std::fabs(was - is) > NearEnough * unit())
+      return;
+    if (settleAt < 0 && !gone)
       return;
     if (settleAt < 0 || std::fabs(is - e.settleBy) > 1) // the wait starts, or starts again
       settleAt = now + SettleWait;

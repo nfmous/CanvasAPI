@@ -345,7 +345,7 @@ struct Finder {
   Reader reader;
   vector<Item> items;
   map<uint64_t, double> since;
-  void find(uint64_t base, float W, float H, double now, vector<ss::Rect> &out) {
+  void find(uint64_t base, float W, float H, double now, vector<ss::Obstacle> &out) {
     out.clear();
     reader.showing(base, items);
     map<uint64_t, double> still;
@@ -359,16 +359,16 @@ struct Finder {
       const float x = W / i.rw, y = H / i.rh;
       ss::Rect r{i.x * x, i.y * y, i.w * x, i.h * y};
       if (r.hits({0, 0, W, H}))
-        out.push_back(r);
+        out.push_back({r, i.at});
     }
     since.swap(still);
     // Only the outermost: a notice counts once, not once per word.
-    sort(out.begin(), out.end(), [](auto &a, auto &b) { return a.w * a.h > b.w * b.h; });
+    sort(out.begin(), out.end(), [](auto &a, auto &b) { return a.r.w * a.r.h > b.r.w * b.r.h; });
     size_t kept = 0;
     for (size_t i = 0; i < out.size() && kept < 64; ++i) {
       bool in = false;
       for (size_t k = 0; k < kept && !in; ++k)
-        in = out[i].inside(out[k], 1);
+        in = out[i].r.inside(out[k].r, 1);
       if (!in)
         out[kept++] = out[i];
     }

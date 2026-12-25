@@ -7,7 +7,7 @@ namespace updates {
 constexpr double ShowTime = 10;
 constexpr size_t Most = 64; // mods
 struct Mod {
-  string name, have, url, path, latest, key;
+  string name, have, path, shown, latest, key;
   bool answered = false, newer = false;
   double left = ShowTime; // still to be seen, in seconds
   canvasapi::Spot spot;
@@ -80,7 +80,7 @@ void ask(const char *name, const char *have, const char *url) {
   if (mods.size() >= Most)
     return;
   auto m = make_unique<Mod>("canvasapi_update_" + to_string(mods.size()));
-  m->name = n, m->have = version(have), m->path = project(url), m->url = "https://github.com/" + m->path;
+  m->name = n, m->have = version(have), m->path = project(url), m->shown = "github.com/" + m->path;
   if (m->have.empty() || m->path.empty()) {
     m->answered = true;
     notes.push_back("cannot check " + n + " for updates: it needs a version such as 1.2.0 and a https://github.com address");
@@ -201,7 +201,7 @@ void draw(const vise_draw_api_v1 *d) {
       float bright;
     } lines[] = {{m->name, 20, VISE_TEXT_WEIGHT_SEMIBOLD, .97f},
                  {m->have + " -> " + m->latest, 18, VISE_TEXT_WEIGHT_REGULAR, .97f},
-                 {"Get updates @ " + m->url, 16, VISE_TEXT_WEIGHT_REGULAR, .72f}};
+                 {"Get updates @ " + m->shown, 16, VISE_TEXT_WEIGHT_REGULAR, .72f}};
     float w = 0, h = 0;
     for (auto &line : lines) {
       float tw = 0, th = 0;

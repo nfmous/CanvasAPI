@@ -1,6 +1,6 @@
 // One place for the version. CANVASAPI_DEV is for development builds only.
 #pragma once
-#define CANVASAPI_VERSION "1.1.0"
+#define CANVASAPI_VERSION "1.1.1"
 #define CANVASAPI_HOME "https://github.com/nfmous/CanvasAPI"
 #ifdef CANVASAPI_DEV
 constexpr bool Dev = true; // also measures its own cost and logs what it moves

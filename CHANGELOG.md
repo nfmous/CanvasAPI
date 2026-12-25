@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.1.1 (25 December 2026)
+
+**Fixed**
+
+- When several notices of the game appeared and pushed each other along, elements jumped far past them. They now stay right beside the notice, also while it moves.
+- An element left a little too far from a notice moves back after one second instead of three.
+
+**Changed**
+
+- The update notice shows a shorter address, without `https://`.
+
 ## 1.1.0 (25 December 2026)
 
 **New**

@@ -1,4 +1,4 @@
-# CanvasAPI 1.1.0
+# CanvasAPI 1.1.1
 
 **The shared layout framework for VISE HUD mods.** Every mod says what it wants to show and where. CanvasAPI gives each one its own place, so mods do not cover each other, do not fight over a corner, and get out of the way when the game has something important to show.
 
@@ -178,7 +178,7 @@ Let your players know about a new version. CanvasAPI looks up your latest GitHub
 ```
 My Mod
 1.0.0 -> 1.1.0
-Get updates @ https://github.com/you/my-mod
+Get updates @ github.com/you/my-mod
 ```
 
 C++, in your HUD callback:
@@ -199,7 +199,7 @@ if hasCanvas and Canvas.update and checkForUpdates then Canvas.update("My Mod", 
 ## Install it to play
 
 1. Close the game.
-2. Download [CanvasAPI-1.1.0.zip](release/CanvasAPI-1.1.0.zip), and copy its `plugins` and `scripts` folders into the `bin` folder that has `vise_core.dll`.
+2. Download [CanvasAPI-1.1.1.zip](release/CanvasAPI-1.1.1.zip), and copy its `plugins` and `scripts` folders into the `bin` folder that has `vise_core.dll`.
 3. In the game, press F11.
 
 Keep the file names as they are. Settings, controller and removing it: [docs/DETAILS.md](docs/DETAILS.md).
