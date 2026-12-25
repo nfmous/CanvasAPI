@@ -169,7 +169,7 @@ Drawing through another plugin's own functions is not seen, only drawing through
 4. Each gets the place it wants if that is free. Otherwise the nearest free place above or below, then a column further in. The middle of the screen is kept free.
 5. When nothing fits, a persistent element may go out of order. If even that fails it fades out, and returns when there is room. Messages wait.
 
-Slides and fades take 0.2 seconds. A gap closes half a second after an element is hidden. Something pushed away by the game returns half a second after its own place is free, so that prompts coming and going do not make it bounce.
+Slides and fades take 0.2 seconds. A gap closes half a second after an element is hidden. Something pushed away by the game returns half a second after its own place is free, so that prompts coming and going do not make it bounce. If something else of the game stays there, such as the card of a phone call, it moves down to just beside that: at once when it is far away, otherwise after three seconds.
 
 A new layout is worked out only when something changed.
 
@@ -204,7 +204,7 @@ In the game, on average over one minute each: 1.5 us per frame, and 73 to 106 us
 
 | Line | Means |
 |---|---|
-| `ready 1.0.0` | Loaded |
+| `ready 1.0.1` | Loaded |
 | `sees the game's interface` | Mods make way for notices |
 | `this game build is not known, so pop-ups are not seen` | They do not; the rest works |
 | `loaded after <plugins>, so what they draw cannot be captured` | Those plugins load earlier: the file was renamed, or their names sort first |
@@ -213,7 +213,3 @@ In the game, on average over one minute each: 1.5 us per frame, and 73 to 106 us
 - **A mod is moved and should not be:** set it to Leave alone.
 - **Several mods look wrong:** switch off Arrange other mods too. Elements then no longer make way for open menus either.
 - **Mods jump about during play:** switch off Make way for the game.
-
-## Changes
-
-- **1.0.0** First public version.

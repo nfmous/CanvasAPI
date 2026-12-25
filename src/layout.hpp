@@ -54,13 +54,17 @@ struct Element {
   double movedAt = -9;
   bool fresh = true;    // no slide on the first answer
   uint32_t version = 0; // grows with every new target
+  // Kept further from home than needed, see stay(): until when, and how far from home it could be.
+  double settleAt = -1;
+  float settleBy = 0;
 };
 struct Spot {
   float dx, dy, alpha;
 };
 
 constexpr float Off = -20000; // an element with no room is drawn here, out of sight
-constexpr double SlideTime = .2, ShrinkWait = .5, GoneWait = .5, ClearWait = .5;
+constexpr double SlideTime = .2, ShrinkWait = .5, GoneWait = .5, ClearWait = .5, SettleWait = 3;
+constexpr float NearEnough = 150; // at 1080 lines: how much too far something may stay for that long
 
 class Layout {
 public:
@@ -133,6 +137,8 @@ public:
       } else if (e.smallSince >= 0 && now - e.smallSince >= ShrinkWait) {
         take(e, e.less);
       }
+      if (e.settleAt >= 0 && now >= e.settleAt)
+        dirty = true;
     }
     auto live = std::remove_if(blocks.begin(), blocks.end(), [&](auto &b) { return now - b.seen >= ClearWait; });
     if (live != blocks.end()) {
@@ -151,6 +157,7 @@ public:
     }
   }
   size_t obstacleCount() const { return blocks.size(); }
+  const Rect &obstacle(size_t i) const { return blocks[i].r; }
   const Rect *obstacleOver(const Rect &r) const {
     for (auto &b : blocks)
       if (b.r.hits(r))
@@ -210,6 +217,8 @@ public:
         give(*e, 0, 0, true, now);
       }
     for (auto e : v) {
+      const double settleAt = e->settleAt;
+      e->settleAt = -1;
       if (!e->on || e->manage == LeaveAlone)
         continue;
       if (e->manage == Hide) {
@@ -230,7 +239,7 @@ public:
       if (!fits && !e->toast) // out of order is better than out of sight; messages wait
         fits = place(home, c, e->toast, taken, {}, spot);
       if (fits && notices && !e->fresh && e->shown)
-        stay(*e, home, c, taken, notices, spot);
+        stay(*e, home, c, taken, notices, settleAt, now, spot);
       if (fits) {
         taken.push_back(spot);
         ahead.push_back({home, spot, c, e->toast});
@@ -300,14 +309,18 @@ private:
     e.shown = shown;
     e.version++;
   }
-  // Pushed away by several notices, one of which goes: stay until the way home is free,
-  // instead of moving with every change.
-  void stay(const Element &e, const Rect &home, int c, const std::vector<Rect> &taken, size_t notices,
-            Rect &spot) const {
+  // Pushed away by several notices, one of which goes: stay for a while instead of moving with every
+  // change. Not when that is far too far, and not for good: one notice may stay for minutes, as a call does.
+  void stay(Element &e, const Rect &home, int c, const std::vector<Rect> &taken, size_t notices, double settleAt,
+            double now, Rect &spot) const {
     const Rect old{e.held.x + e.dx, e.held.y + e.dy, e.held.w, e.held.h};
     const float was = old.y - home.y, is = spot.y - home.y;
     if (std::fabs(old.x - spot.x) > .5f || was * is <= 0 || std::fabs(was) <= std::fabs(is) + .5f || old.y < -.5f ||
-        old.b() > H + .5f)
+        old.b() > H + .5f || std::fabs(was - is) > NearEnough * unit())
+      return;
+    if (settleAt < 0 || std::fabs(is - e.settleBy) > 1) // the wait starts, or starts again
+      settleAt = now + SettleWait;
+    if (now >= settleAt)
       return;
     bool blocked = false;
     for (size_t i = 0; i < taken.size(); i++) {
@@ -316,7 +329,7 @@ private:
       blocked |= i < notices && home.hits(taken[i], -1);
     }
     if (blocked)
-      spot = old;
+      spot = old, e.settleAt = settleAt, e.settleBy = is;
   }
   // The home if it is free. Otherwise the nearest free place above or below, and only
   // when that column is full, the nearest column further in.

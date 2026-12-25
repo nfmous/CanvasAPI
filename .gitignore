@@ -4,3 +4,4 @@ dist/
 # only finished releases
 release/*
 !release/CanvasAPI-1.0.0.zip
+!release/CanvasAPI-1.0.1.zip

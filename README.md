@@ -1,4 +1,4 @@
-# CanvasAPI 1.0.0
+# CanvasAPI 1.0.1
 
 **The shared layout framework for VISE HUD mods.** Every mod says what it wants to show and where. CanvasAPI gives each one its own place, so mods do not cover each other, do not fight over a corner, and get out of the way when the game has something important to show.
 
@@ -173,7 +173,7 @@ Small, still panels are often arranged even if you add nothing, because CanvasAP
 ## Install it to play
 
 1. Close the game.
-2. Download [CanvasAPI-1.0.0.zip](release/CanvasAPI-1.0.0.zip), and copy its `plugins` and `scripts` folders into the `bin` folder that has `vise_core.dll`.
+2. Download [CanvasAPI-1.0.1.zip](release/CanvasAPI-1.0.1.zip), and copy its `plugins` and `scripts` folders into the `bin` folder that has `vise_core.dll`.
 3. In the game, press F11.
 
 Keep the file names as they are. Settings, controller and removing it: [docs/DETAILS.md](docs/DETAILS.md).
@@ -185,7 +185,7 @@ Keep the file names as they are. Settings, controller and removing it: [docs/DET
 - A mod without the two lines has to be recognised first, so it can overlap for about a second when it appears.
 - Not confirmed yet: a controller in the menu, and screens that are not 16:9. Reports are welcome.
 
-More: [how it works, limits and troubleshooting](docs/DETAILS.md), [building and testing](DEVELOPMENT.md), [third-party notices](THIRD-PARTY.md).
+More: [what changed](CHANGELOG.md), [how it works, limits and troubleshooting](docs/DETAILS.md), [building and testing](DEVELOPMENT.md), [third-party notices](THIRD-PARTY.md).
 
 ## Licence
 

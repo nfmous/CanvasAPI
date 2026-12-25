@@ -187,6 +187,37 @@ int main() {
     b.run(1);
     check(e.dy == 0);
   }
+  { // a call: the phone shows more above its card for a moment, then only the card stays
+    Bench b;
+    b.l.screen(2560, 1440);
+    auto &e = b.put("gauge", {2053, 1218, 460, 199});
+    b.run();
+    auto show = [&](std::vector<Rect> r, double s) {
+      for (int i = 0; i < s * 20; i++) {
+        b.l.obstacles(r, b.t);
+        b.run(.05);
+      }
+    };
+    const Rect card{1989, 1296, 523, 107}, above{2076, 1150, 384, 69}, high{2076, 765, 384, 300};
+    auto overCard = [&] { return b.at("gauge").b() < card.y && b.at("gauge").b() > card.y - 12; };
+    show({card}, 1);
+    check(overCard());
+    show({card, above, high}, 1);
+    check(b.at("gauge").b() < high.y);
+    show({card}, 1); // far away: back as soon as the rest is gone
+    check(overCard());
+    show({card, above}, 1);
+    check(b.at("gauge").b() < above.y);
+    show({card}, 2); // a little too high: only once it stays that way
+    check(b.at("gauge").b() < above.y);
+    show({card}, 2);
+    check(overCard());
+    const auto v = e.version;
+    show({card}, 20); // and then it rests
+    check(e.version == v);
+    b.run(1);
+    check(e.dy == 0);
+  }
   { // the same in the bottom corner, and for a message that wants to be a little closer to the edge
     Bench b;
     b.put("panel", {1600, 956, 300, 100});

@@ -437,6 +437,13 @@ void logMoves() {
         snprintf(c, sizeof c, ", in its way %.0f %.0f size %.0f %.0f", o->x, o->y, o->w, o->h);
         why = c;
       }
+      if (e.dx || e.dy)
+        for (size_t i = 0; i < min<size_t>(layout.obstacleCount(), 8); ++i) {
+          const Rect &r = layout.obstacle(i);
+          char c[60];
+          snprintf(c, sizeof c, "%s%.0f %.0f %.0fx%.0f", i ? ", " : "; all: ", r.x, r.y, r.w, r.h);
+          why += c;
+        }
       say(e.key + b + why);
     }
 }

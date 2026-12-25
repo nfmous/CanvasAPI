@@ -1,6 +1,6 @@
 # Developing CanvasAPI
 
-Not part of any download. Three documents are for readers on GitHub: README.md (why, and how to start), AGENTS.md (how to add it to a mod) and docs/DETAILS.md (everything else). `install/readme.txt` goes in the zip. Say each thing in one of them. Keep anything about tests and builds here.
+Not part of any download. Three documents are for readers on GitHub: README.md (why, and how to start), AGENTS.md (how to add it to a mod) and docs/DETAILS.md (everything else). CHANGELOG.md says what each version changed. `install/readme.txt` goes in the zip. Say each thing in one of them. Keep anything about tests and builds here.
 
 ## Two builds
 
@@ -8,7 +8,7 @@ Not part of any download. Three documents are for readers on GitHub: README.md (
 |---|---|---|
 | Command | `build.cmd` | `build.cmd dev` |
 | Goes to | `dist` | `.build\dev` |
-| Version in `vise.log` | `1.0.0` | `1.0.0-dev` |
+| Version in `vise.log` | `1.0.1` | `1.0.1-dev` |
 | Warnings and "ready" in the log | yes | yes |
 | A line for everything that moves, and why | no | yes |
 | Its own cost, measured, once a minute | no | yes |
