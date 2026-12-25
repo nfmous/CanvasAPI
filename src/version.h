@@ -1,4 +1,4 @@
-// One place for the version. CANVASAPI_DEV is set by "build.cmd dev" only.
+// One place for the version. CANVASAPI_DEV is for development builds only.
 #pragma once
 #define CANVASAPI_VERSION "1.0.1"
 #ifdef CANVASAPI_DEV

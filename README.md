@@ -8,7 +8,7 @@ Two lines add it to a mod. It is optional: without CanvasAPI installed, the mod 
 
 ![The same spot in the game: without CanvasAPI the mods lie on top of each other, with it each has its own place](docs/images/before-after.jpg)
 
-*Captured in the game, from one spot. The colored panels are samples from [HudShowcase.luau](demo/HudShowcase.luau); the speedometer and the small dark panel are real mods.*
+*Captured in the game, from one spot. The colored panels are samples; the speedometer and the small dark panel are real mods.*
 
 ## Features
 
@@ -185,7 +185,7 @@ Keep the file names as they are. Settings, controller and removing it: [docs/DET
 - A mod without the two lines has to be recognised first, so it can overlap for about a second when it appears.
 - Not confirmed yet: a controller in the menu, and screens that are not 16:9. Reports are welcome.
 
-More: [what changed](CHANGELOG.md), [how it works, limits and troubleshooting](docs/DETAILS.md), [building and testing](DEVELOPMENT.md), [third-party notices](THIRD-PARTY.md).
+More: [what changed](CHANGELOG.md), [how it works, limits and troubleshooting](docs/DETAILS.md), [third-party notices](THIRD-PARTY.md).
 
 ## Licence
 

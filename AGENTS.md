@@ -5,7 +5,8 @@ CanvasAPI hands out places on the screen to HUD mods that run on VISE. A mod sta
 It is an optional dependency: the same mod must run with and without it.
 
 - Adding CanvasAPI to a mod: this file is all you need.
-- Changing CanvasAPI itself: read [DEVELOPMENT.md](DEVELOPMENT.md) instead.
+- Changing CanvasAPI itself: the code is in `src`, `build.cmd` builds it, and [docs/DETAILS.md](docs/DETAILS.md) says how it works. If `DEVELOPMENT.md` is there, read it first.
+- Committing to this repository: stage and push only what is public and meant for users: players and mod authors. Tests, development notes, logs, backups and local tools stay on the computer. Stage files by name, and read the staged list before every push.
 
 ## Steps
 

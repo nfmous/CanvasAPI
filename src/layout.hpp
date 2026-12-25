@@ -1,4 +1,4 @@
-// Decides where everything goes. No Windows, no VISE: see test/layout_test.cpp.
+// Decides where everything goes. No Windows, no VISE in here.
 // All lengths are overlay pixels, all times seconds.
 #pragma once
 #include <algorithm>
