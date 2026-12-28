@@ -23,7 +23,7 @@ For VISE 0.9.8 with game build 1.0.2.1. Start with the [README](../README.md); t
 - **Includes mods that never heard of it.** Small, steady HUD parts of other mods are recognised and arranged too. Authors who want full control add two lines.
 - **Leaves the player in charge.** A menu sets the order, the corner, and whether something is arranged, left alone or hidden. Choices are remembered.
 
-It draws nothing itself except its menu and notices about updates. It does not change game files, or patch game or VISE code. It goes online only for the [update check](#update-check).
+It draws nothing itself except its menu, and the messages that mods hand to it. It does not change game files, or patch game or VISE code. It goes online only for the [update check](#update-check).
 
 ## For players
 
@@ -49,9 +49,54 @@ F11 opens it. A menu hub that lists other mods' menus finds it by itself. While 
 |---|---|
 | Up / Down | Choose a row |
 | Left / Right | Change a setting, or pick a corner for an element |
-| Enter | Switch an element between Arrange, Leave alone and Hide |
+| Enter | Switch an element between Arrange, Leave alone and Hide, or open the page of a row |
 | Shift + Up / Down | Change the order. First is closest to the corner |
 | Esc | Close |
+
+### Moving things by hand
+
+The row "Move things" in the menu lists all that mods are drawing right now and CanvasAPI can move: also large things, things in the middle, and things that never rest. Everything in the list is outlined on the screen, the chosen one in yellow.
+
+| Key | Does |
+|---|---|
+| Up / Down | Choose |
+| Enter | Start moving. The list makes room |
+| Arrows | Move: a tap is one pixel at 1080 lines, holding goes on, with Shift faster |
+| Enter or Esc | Done |
+| Left or Delete, in the list | Put it back |
+| Esc, in the list | Back to the menu |
+
+What you moved stays exactly there, also after a restart. Other mods make way for it, but it no longer makes way for notices of the game or for open menus. In the first list it is marked "Moved"; Enter there puts it back too.
+
+- A mod with the two lines is moved by its elements. Of any other mod, the part of the screen that you picked is moved, with all that the mod draws in it. If the mod later draws in a different place, move it again.
+- While a mod has a large menu open over that part, nothing of it is moved, so that its menu can be used.
+- Mouse clicks of a mod without the two lines still count at the old place.
+- What does not draw through VISE is not in the list, nor is what covers most of the screen.
+- After a change to a screen of another shape, look whether it is still where you want it.
+
+### Ignoring mods
+
+The row "Mods" in the menu lists every mod that is loaded: VISE plugins, scripts, and plugins of other loaders. Enter switches the chosen one between Arrange and Ignore, at once and for good. Up / Down choose, Page Up / Page Down go faster, Esc goes back.
+
+An ignored mod is as if it were not there: nothing of it is moved, nothing makes way for its elements or its open menu, and its elements are not in the list on the first page. This also counts for mods with the two lines. To keep an element where it is and have others make way for it, use Leave alone instead.
+
+| Beside the name | Means |
+|---|---|
+| asks for its place | It has the two lines |
+| found on the screen | Recognised from its drawing. Parts of it may be arranged |
+| nothing seen yet | It has drawn nothing that CanvasAPI could see since the game started |
+| draws its own way | A menu hub, or a plugin that does not draw through VISE. It is never moved, ignored or not |
+| not loaded | Ignored earlier, and not there now |
+
+Scripts in `scripts` and in the `scripts` folder of VISE mod packages are listed, also when they draw nothing. If the menu has a row "Lua scripts", CanvasAPI could not tell which script was drawing: see [VISE](#vise).
+
+### Message history
+
+The row "Message history" in the menu opens a list of the last hundred messages since the game was started, newest first, with the time and the mod. The chosen one is shown in full below it. Up / Down choose, Page Up / Page Down go faster, Esc goes back.
+
+In it are ready-made messages, update notices, and what mods add to it on purpose. A message that a mod draws itself is not, because CanvasAPI knows only its place and size. Nothing of it is saved.
+
+### Controller
 
 With a controller: D-pad, A, B, and LB or RB held to change the order. This needs a mod that reports the buttons as the event `onebind.v1.pad`. There is no mouse support.
 
@@ -66,11 +111,12 @@ The menu writes `plugins\CanvasAPI.ini`, about half a second after a change. Edi
 | Make way for the game | `Popups` | 1 | Notices and prompts push mods aside |
 | Arrange other mods too | `Capture` | 1 | Also arranges mods without the two lines, and makes way for open menus |
 | Check for updates | `Updates` | 1 | Asks GitHub once per start whether there are new versions. 0: nobody is asked, also not for other mods |
+| Messages through CanvasAPI | `Toasts` | 1 | Shows [ready-made messages](../README.md#ready-made-messages) of mods. 0: they are only kept in the history. Messages that mods draw themselves are not affected |
 | Space between | `Gap` | 8 | Pixels on a 1080 line screen; grows with the resolution |
 | Distance from the edge | `Margin` | 24 | Used when always lining up |
 | | `MenuKey` | 122 | Windows key code, 122 is F11 |
 
-`[Elements]` holds one line per remembered element: key, name, order, corner, and arrange / leave alone / hide.
+`[Ignored]` holds the file names of ignored mods, one on each line. `[Elements]` holds one line per remembered element: key, name, order, corner, and arrange / leave alone / hide / moved. For a moved one the distance follows, and for a recognised mod also the part of the screen.
 
 ### Update check
 
@@ -130,7 +176,7 @@ Mods never look for that name. The two C++ lines ask `CanvasAPI.asi`, the menu p
 
 ### VISE
 
-CanvasAPI is an ordinary VISE plugin. It registers a HUD function (once per frame), a tick function, and one event.
+CanvasAPI is an ordinary VISE plugin. It registers a HUD function (once per frame), a tick function, and events.
 
 - **Other plugins' drawing.** Each frame VISE passes every plugin the same table of drawing functions. CanvasAPI is called first and puts its own functions in it, which note what is drawn, shift it if needed, and pass it on to VISE's. On frames with nothing to look at or move it leaves the table alone.
 - **Scripts' drawing.** VISE hands its script runtime a similar table once. CanvasAPI passes on a copy with its own functions. To be there at that moment it redirects one entry in the list of Windows functions that `vise_core.dll` uses (`GetProcAddress`).
@@ -151,7 +197,7 @@ About 15 times a second at 60 frames, CanvasAPI looks at one frame's drawing. Pi
 - has stayed in the same place for a second
 - belongs to a mod that is not also drawing something larger, such as its menu
 
-Anything else is left where it is. Each found element is in the menu, marked "found", and can be left alone or hidden.
+Anything else is left where it is, and can be [moved by hand](#moving-things-by-hand). Each found element is in the menu, marked "found", and can be left alone or hidden.
 
 ### Open menus of mods
 
@@ -171,7 +217,7 @@ Drawing through another plugin's own functions is not seen, only drawing through
 
 ## How places are decided
 
-1. What the game shows, open menus of mods, and everything set to Leave alone, is fixed. Nothing is placed over it.
+1. What the game shows, open menus of mods, and everything set to Leave alone or moved by hand, is fixed. Nothing is placed over it.
 2. Persistent elements follow in the player's order. Without one: higher `priority` first, then whichever was there first. Recognised mods come after those that asked.
 3. Messages come last, oldest first. With "Persistent on top" off they come before the persistent elements. The two kinds never mix in a corner.
 4. Each gets the place it wants if that is free. Otherwise the nearest free place above or below, then a column further in. The middle of the screen is kept free.
@@ -183,7 +229,7 @@ A new layout is worked out only when something changed.
 
 ## Limits
 
-- **Clickable parts of mods without the two lines.** The picture moves, but the mod still expects clicks at the old place. Set it to Leave alone.
+- **Clickable parts of mods without the two lines.** The picture moves, but the mod still expects clicks at the old place. Set it to Leave alone, or [ignore the mod](#ignoring-mods).
 - **Not seen:** drawing through another plugin, a mod's own overlay, ImGui windows, game sprites.
 - **A new element of a mod without the two lines** may overlap for about a second, until it is recognised.
 - **Very low frame rates.** Below about 4 frames a second, elements may flicker around an open menu.
@@ -212,7 +258,7 @@ In the game, on average over one minute each: 1.5 us per frame, and 73 to 106 us
 
 | Line | Means |
 |---|---|
-| `ready 1.1.1` | Loaded |
+| `ready 1.2.0` | Loaded |
 | `<mod> 1.0.0 -> 1.1.0` | There is a newer version |
 | `no answer about updates for <mod>` | No connection, or the project has no release |
 | `cannot check <mod> for updates` | The mod gave no usable version or address |
@@ -221,6 +267,6 @@ In the game, on average over one minute each: 1.5 us per frame, and 73 to 106 us
 | `loaded after <plugins>, so what they draw cannot be captured` | Those plugins load earlier: the file was renamed, or their names sort first |
 | `scripts cannot be captured on this VISE version` | Scripts need the two lines |
 
-- **A mod is moved and should not be:** set it to Leave alone.
+- **A mod is moved and should not be:** set the element to Leave alone, or [ignore the whole mod](#ignoring-mods).
 - **Several mods look wrong:** switch off Arrange other mods too. Elements then no longer make way for open menus either.
 - **Mods jump about during play:** switch off Make way for the game.

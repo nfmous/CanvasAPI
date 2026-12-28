@@ -11,6 +11,9 @@ INSTALL
 
 Do not rename the files.
 
+A MOD LOOKS WRONG?
+F11, "Mods": choose it and press Enter to ignore it.
+
 UPDATE
 Do the same again. Your settings are kept.
 

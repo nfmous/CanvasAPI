@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.2.0 (28 December 2026)
+
+**New**
+
+- Ready-made messages: a mod gives a title and a text in one call, and CanvasAPI draws, places and removes the message. How: [README](README.md#ready-made-messages).
+- Move anything by hand: "Move things" in the F11 menu lists all that mods draw through VISE. Pick one, move it with the arrow keys or the D-pad, and it stays there, also after a restart.
+- Ignore single mods: "Mods" in the F11 menu lists everything that is loaded, also plugins of other loaders. An ignored mod is not moved, and nothing makes way for it.
+- Message history in the F11 menu: the last hundred messages since the start, with time and mod. Update notices are in it too.
+- "Messages through CanvasAPI" in the F11 menu switches the messages off and keeps the history.
+
+**Updating:** close the game and replace the three files. Settings are kept, and mods need no changes.
+
 ## 1.1.1 (25 December 2026)
 
 **Fixed**

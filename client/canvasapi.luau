@@ -120,6 +120,20 @@ function Canvas.update(name: string, version: string, url: string)
     local function part(s: string): string return string.sub(string.gsub(s, "[%c|\"\\]", " "), 1, 200) end
     pcall(vise.events.emit, "canvasapi.v1.update", part(name) .. "|" .. part(version) .. "|" .. part(url))
 end
+-- Shows a ready-made message and keeps it in the history of the F11 menu. Call it once for each message.
+-- mod is your mod's name; title or text may be "". seconds: leave it out for as long as it takes to read,
+-- or give -1 to put the message in the history only.
+function Canvas.toast(mod: string, title: string, text: string?, seconds: number?)
+    local function part(s: any, most: number): string
+        s = tostring(s)
+        if #s <= most then return s end
+        while most > 0 and bit32.band(string.byte(s, most + 1), 0xC0) == 0x80 do most -= 1 end -- whole characters
+        return string.sub(s, 1, most)
+    end
+    local m, t = part(mod, 48), part(title or "", 120)
+    pcall(vise.events.emit, "canvasapi.v1.toast",
+        string.format("%d|%d|%.2f|", #m, #t, seconds or 0) .. m .. t .. part(text or "", 400))
+end
 -- Whether CanvasAPI is installed and answering.
 function Canvas.active(): boolean
     return heard >= ticked - 5

@@ -4,21 +4,17 @@
 // Included by menu.cpp, inside its namespace.
 #pragma once
 namespace updates {
-constexpr double ShowTime = 10;
+constexpr float ShowTime = 10;
 constexpr size_t Most = 64; // mods
 struct Mod {
-  string name, have, path, shown, latest, key;
-  bool answered = false, newer = false;
-  double left = ShowTime; // still to be seen, in seconds
-  canvasapi::Spot spot;
-  Mod(string k) : key(move(k)), spot(key.c_str(), "Update notice") { spot.options.toast = 1; }
+  string name, have, path, shown, latest;
+  bool answered = false, newer = false, told = false;
 };
 mutex lock; // everything below
 vector<unique_ptr<Mod>> mods;
 vector<string> notes; // for the log
 bool working = false;
 atomic<bool> stopping{false};
-atomic<uint64_t> ticked{0};
 
 // The part of a name such as v1.2.0 that counts, or nothing.
 string version(const string &s) {
@@ -79,11 +75,12 @@ void ask(const char *name, const char *have, const char *url) {
       return;
   if (mods.size() >= Most)
     return;
-  auto m = make_unique<Mod>("canvasapi_update_" + to_string(mods.size()));
+  auto m = make_unique<Mod>();
   m->name = n, m->have = version(have), m->path = project(url), m->shown = "github.com/" + m->path;
   if (m->have.empty() || m->path.empty()) {
     m->answered = true;
-    notes.push_back("cannot check " + n + " for updates: it needs a version such as 1.2.0 and a https://github.com address");
+    notes.push_back("cannot check " + n +
+                    " for updates: it needs a version such as 1.2.0 and a https://github.com address");
   }
   mods.push_back(move(m));
 }
@@ -91,7 +88,8 @@ void ask(const char *name, const char *have, const char *url) {
 string latest(HINTERNET session, const string &project) {
   wstring path = L"/" + wstring(project.begin(), project.end()) + L"/releases/latest";
   string tag;
-  for (int step = 0; step < 3 && tag.empty() && !path.empty(); ++step) { // a renamed project answers with its new address
+  for (int step = 0; step < 3 && tag.empty() && !path.empty();
+       ++step) { // a renamed project answers with its new address
     wstring to;
     HINTERNET site = WinHttpConnect(session, L"github.com", INTERNET_DEFAULT_HTTPS_PORT, 0);
     HINTERNET request = site ? WinHttpOpenRequest(site, L"HEAD", path.c_str(), nullptr, WINHTTP_NO_REFERER,
@@ -124,8 +122,8 @@ string latest(HINTERNET session, const string &project) {
   return version(tag);
 }
 void work() {
-  HINTERNET session = WinHttpOpen(L"CanvasAPI", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME,
-                                  WINHTTP_NO_PROXY_BYPASS, 0);
+  HINTERNET session =
+      WinHttpOpen(L"CanvasAPI", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
   if (session)
     WinHttpSetTimeouts(session, 5000, 5000, 5000, 5000);
   for (;;) {
@@ -150,7 +148,6 @@ void work() {
     WinHttpCloseHandle(session);
 }
 template <class Say> void tick(Say say) {
-  ticked = GetTickCount64();
   vector<string> now;
   {
     lock_guard<mutex> l(lock);
@@ -159,19 +156,13 @@ template <class Say> void tick(Say say) {
   for (auto &n : now)
     say(n);
 }
-// Starts what was asked for, and shows what was found. The time runs only while a notice can be
-// seen: not before the game itself runs, which is when ticks come, and not while there is no room.
-void draw(const vise_draw_api_v1 *d) {
-  static uint64_t last = 0;
-  const uint64_t now = GetTickCount64();
-  const double passed = min(double(now - last) / 1000, .5);
-  last = now;
-  const bool playing = ticked && now - ticked < 1000;
+// Every frame: starts what was asked for, and passes on what was found.
+void show() {
   lock_guard<mutex> l(lock);
   bool waiting = false, news = false;
   for (auto &m : mods)
-    waiting |= !m->answered, news |= m->newer && m->left > 0;
-  if (!(waiting && !working) && !(news && playing))
+    waiting |= !m->answered, news |= m->newer && !m->told;
+  if (!(waiting && !working) && !news)
     return;
   auto *a = canvasapi::api();
   if (!a || !a->option("Updates", 0, 0))
@@ -188,39 +179,11 @@ void draw(const vise_draw_api_v1 *d) {
       working = false;
     }
   }
-  if (!playing)
-    return;
-  const float u = d->viewport_height / 1080, pad = 16 * u, edge = 24 * u;
-  for (auto &m : mods) {
-    if (!m->newer || m->left <= 0)
-      continue;
-    struct {
-      string text;
-      float size;
-      int32_t weight;
-      float bright;
-    } lines[] = {{m->name, 20, VISE_TEXT_WEIGHT_SEMIBOLD, .97f},
-                 {m->have + " -> " + m->latest, 18, VISE_TEXT_WEIGHT_REGULAR, .97f},
-                 {"Get updates @ " + m->shown, 16, VISE_TEXT_WEIGHT_REGULAR, .72f}};
-    float w = 0, h = 0;
-    for (auto &line : lines) {
-      float tw = 0, th = 0;
-      d->measure_text_px(d->ctx, view(line.text.c_str()), line.size * u, line.weight, &tw, &th);
-      w = max(w, tw), h += line.size * 1.4f * u;
+  for (auto &m : mods)
+    if (m->newer && !m->told) {
+      m->told = true;
+      toasts::add(m->name.c_str(), (m->have + " -> " + m->latest).c_str(), ("Get updates @ " + m->shown).c_str(),
+                  ShowTime, true);
     }
-    w += 2 * pad, h += 2 * pad - 4 * u;
-    const auto p = m->spot.place(d->viewport_width - edge - w, edge, w, h);
-    const float alpha = p.alpha * float(min(1., m->left / .3));
-    if (p.alpha > .5f)
-      m->left -= passed;
-    d->draw_rect(d->ctx, p.x, p.y, w, h, .07f, .08f, .11f, .94f * alpha, 12 * u);
-    float y = p.y + pad;
-    for (auto &line : lines) {
-      const float c = line.bright;
-      d->draw_text_px(d->ctx, p.x + pad, y, view(line.text.c_str()), line.size * u, line.weight, c * .96f, c * .97f, c,
-                      alpha, VISE_TEXT_ALIGN_LEFT);
-      y += line.size * 1.4f * u;
-    }
-  }
 }
 } // namespace updates

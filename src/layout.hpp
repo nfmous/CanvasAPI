@@ -32,7 +32,7 @@ struct Obstacle {
   uint64_t id = 0;
 };
 enum Corner { Auto = -1, TopLeft, Top, TopRight, BottomLeft, Bottom, BottomRight, Corners };
-enum Manage { Arrange, LeaveAlone, Hide };
+enum Manage { Arrange, LeaveAlone, Hide, ByHand }; // ByHand: where the player moved it
 enum Mode { WhenOverlapping, AlwaysLineUp };
 enum Source { Plugin, Script, Captured };
 
@@ -41,15 +41,18 @@ struct Element {
   std::string file; // of the mod that asks, in lower case
   Source source = Plugin;
   bool toast = false;
+  bool ignored = false; // stays where the mod wants it, and nothing keeps clear of it
   int priority = 0;
   float maxW = 0, maxH = 0;
   // The player's choices, remembered.
   int rank = -1, corner = Auto, manage = Arrange;
+  float putX = 0, putY = 0; // when ByHand: how far from where the mod draws it, at 1080 lines
+  Rect home;                // and of a recognised one, the part of the screen that moves, at 1080 lines
   // What the mod asks for.
-  Rect want; // as last asked
-  Rect held; // as reserved: steadier than want
+  Rect want;                    // as last asked
+  Rect held;                    // as reserved: steadier than want
   float backW = -1, backH = -1; // how much larger its own background is than what it asks for, if known
-  Rect less; // a smaller size waiting to be believed
+  Rect less;                    // a smaller size waiting to be believed
   double smallSince = -1, seen = -1, goneSince = -1, appeared = 0;
   bool on = false;
   // What it gets.
@@ -228,15 +231,26 @@ public:
     const size_t notices = taken.size();
     auto v = ordered();
     for (auto e : v) // never moved, but everybody else keeps clear of them
-      if (e->on && e->manage == LeaveAlone) {
+      if (e->on && e->manage == LeaveAlone && !e->ignored) {
         taken.push_back(e->held);
         give(*e, 0, 0, true, now);
+      } else if (e->on && e->manage == ByHand && !e->ignored) { // at once: it follows the player's keys
+        const float dx = e->putX * unit(), dy = e->putY * unit();
+        taken.push_back({e->held.x + dx, e->held.y + dy, e->held.w, e->held.h});
+        if (e->fresh || !e->shown || dx != e->dx || dy != e->dy)
+          e->version++;
+        e->dx = e->fromX = dx, e->dy = e->fromY = dy, e->fromA = 1;
+        e->movedAt = now - 1, e->fresh = false, e->shown = true;
       }
     for (auto e : v) {
       const double settleAt = e->settleAt;
       e->settleAt = -1;
-      if (!e->on || e->manage == LeaveAlone)
+      if (!e->on || ((e->manage == LeaveAlone || e->manage == ByHand) && !e->ignored))
         continue;
+      if (e->ignored) {
+        give(*e, 0, 0, true, now);
+        continue;
+      }
       if (e->manage == Hide) {
         give(*e, 0, 0, false, now);
         continue;
@@ -329,7 +343,8 @@ private:
     e.version++;
   }
   // Pushed away by several notices, one of which goes: stay for a moment instead of moving with every
-  // change. Not when one only moved, not when that is far too far, and not for good: one notice may stay for minutes, as a call does.
+  // change. Not when one only moved, not when that is far too far, and not for good: one notice may stay for minutes,
+  // as a call does.
   void stay(Element &e, const Rect &home, int c, const std::vector<Rect> &taken, size_t notices, double settleAt,
             double now, Rect &spot) const {
     const Rect old{e.held.x + e.dx, e.held.y + e.dy, e.held.w, e.held.h};

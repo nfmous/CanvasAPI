@@ -61,10 +61,11 @@ fs::path pathOf(HMODULE m) {
 
 recursive_mutex gate; // everything below
 Layout layout;
-bool popups = true, updates = true, scripts = false, caught = false, stopped = false;
+bool popups = true, updates = true, toasts = true, scripts = false, caught = false, stopped = false;
 int menuKey = 122;
 uint64_t gameBase = 0;
 #include "capture.hpp"
+FARPROC(WINAPI *realProc)(HMODULE, LPCSTR) = GetProcAddress;
 #include "ui.hpp"
 ui::Finder finder;
 
@@ -77,6 +78,13 @@ void saveIn(double wait) { // never later than already planned, or a stream of n
     saveAt = at;
 }
 void changed() { layout.dirty = true, saveIn(.5); }
+// Whether this element belongs to a mod the player ignores. One known only from the settings has no file yet, but
+// the key of a recognised one starts with it.
+bool ignores(const Element &e) {
+  if (capture::ignored.empty())
+    return false;
+  return capture::ignored.count(e.file.empty() ? lower(e.key.substr(0, e.key.rfind('@'))) : e.file) != 0;
+}
 string cell(string s) {
   for (auto &c : s)
     if (uint8_t(c) < 32 || c == '|' || c == ';' || c == '"' || c == '\\')
@@ -93,15 +101,27 @@ void save() {
     << int(layout.persistentFirst) << "\n; 1 make way for what the game shows\nPopups = " << int(popups)
     << "\n; 1 also arrange mods that do not use CanvasAPI\nCapture = " << int(capture::on)
     << "\n; 1 ask GitHub at the start whether there are new versions\nUpdates = " << int(updates)
+    << "\n; 1 show ready-made messages of mods / 0 only keep them in the history\nToasts = " << int(toasts)
     << "\n; Space between things, and to the screen's edge when lined up. Pixels at 1080 lines\nGap = " << layout.gap
     << "\nMargin = " << layout.margin
-    << "\n\n[Elements]\n; key | name | place in the order, -1 none | corner, -1 automatic | 0 arrange 1 leave alone 2 "
-       "hide\n";
+    << "\n\n[Ignored]\n; files of mods that are not moved, and that nothing makes way for\n";
+  for (auto &f : capture::ignored)
+    o << f << "\n";
+  o << "\n[Elements]\n; key | name | place in the order, -1 none | corner, -1 automatic | 0 arrange 1 leave alone 2 "
+       "hide 3 moved | how far right | and down | the part that moves, of a recognised mod\n";
   int n = 0;
   for (auto &e : layout.all) {
     bool chosen = e->corner != Auto || e->manage != Arrange || (e->rank >= 0 && !e->toast);
     if ((chosen || (!e->toast && e->source != Captured)) && n++ < 300)
-      o << e->key << " | " << cell(e->label) << " | " << e->rank << " | " << e->corner << " | " << e->manage << "\n";
+      o << e->key << " | " << cell(e->label) << " | " << e->rank << " | " << e->corner << " | " << e->manage;
+    else
+      continue;
+    if (e->manage == ByHand) {
+      o << " | " << e->putX << " | " << e->putY;
+      for (float v : {e->home.x, e->home.y, e->home.w, e->home.h})
+        o << " | " << v;
+    }
+    o << "\n";
   }
   auto tmp = ini;
   tmp += L".tmp";
@@ -118,7 +138,7 @@ void load() {
   ifstream f(ini, ios::binary);
   if (!f)
     return save();
-  bool elements = false;
+  bool elements = false, ignored = false;
   auto trim = [](string s) {
     while (!s.empty() && isspace(uint8_t(s.back())))
       s.pop_back();
@@ -131,7 +151,12 @@ void load() {
     if (row.empty() || row[0] == ';')
       continue;
     if (row[0] == '[' && row.back() == ']') { // an element's key may start with [ too
-      elements = row == "[Elements]";
+      elements = row == "[Elements]", ignored = row == "[Ignored]";
+      continue;
+    }
+    if (ignored) {
+      if (capture::ignored.size() < 300)
+        capture::ignored.insert(lower(row));
       continue;
     }
     if (elements) {
@@ -139,13 +164,29 @@ void load() {
       stringstream in(row);
       for (string s; getline(in, s, '|');)
         c.push_back(trim(s));
-      if (c.size() != 5 || c[0].empty() || layout.all.size() >= 300)
+      const bool put = c.size() == 11;
+      if ((c.size() != 5 && !put) || c[0].empty() || layout.all.size() >= 300)
         continue;
       auto &e = layout.get(c[0]);
       e.label = c[1];
       e.rank = clamp(atoi(c[2].c_str()), -1, 9999);
       e.corner = clamp(atoi(c[3].c_str()), -1, Corners - 1);
-      e.manage = clamp(atoi(c[4].c_str()), 0, 2);
+      e.manage = clamp(atoi(c[4].c_str()), 0, put ? 3 : 2);
+      if (put) {
+        float v[6];
+        for (int i = 0; i < 6; i++)
+          v[i] = float(atof(c[5 + i].c_str()));
+        if (!isfinite(v[0]) || !isfinite(v[1]) || fabs(v[0]) > 1e4 || fabs(v[1]) > 1e4)
+          e.manage = Arrange;
+        else
+          e.putX = v[0], e.putY = v[1];
+        if (const Rect home{v[2], v[3], v[4], v[5]}; home.ok()) {
+          e.home = home;
+          e.source = Captured;
+          e.file = lower(e.key.substr(0, e.key.rfind('@')));
+        }
+      }
+      e.ignored = ignores(e);
       continue;
     }
     auto eq = row.find('=');
@@ -167,6 +208,8 @@ void load() {
       capture::on = v != 0;
     else if (k == "Updates")
       updates = v != 0;
+    else if (k == "Toasts")
+      toasts = v != 0;
     else if (k == "Gap")
       layout.gap = float(clamp(v, 0., 100.));
     else if (k == "Margin")
@@ -243,6 +286,7 @@ string handle(vise_str_view_t p) {
       Rect r{num(part(row, '|')), num(part(row, '|')), num(part(row, '|')), num(part(row, '|'))};
       e.source = Script;
       e.file = lower(file);
+      e.ignored = ignores(e);
       e.toast = part(row, '|') == "1";
       e.priority = int(num(part(row, '|')));
       e.maxW = num(part(row, '|')), e.maxH = num(part(row, '|'));
@@ -286,6 +330,7 @@ Element &element(Opened &o) {
     o.e = &layout.get(o.key);
     o.e->source = Plugin;
     o.e->file = o.file;
+    o.e->ignored = ignores(*o.e);
     if (!o.label.empty())
       o.e->label = o.label;
   }
@@ -302,9 +347,12 @@ int32_t __cdecl open(const char *key, const char *label, const void *module) {
   lock_guard<recursive_mutex> lock(gate);
   Opened o{usable(key), label && *label ? cell(label) : ""};
   HMODULE m = nullptr;
-  if (module &&
-      GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                         (LPCWSTR)module, &m)) {
+  auto inside = [&](const void *p) {
+    return p &&
+           GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                              (LPCWSTR)p, &m);
+  };
+  if (inside(module) || inside(_ReturnAddress())) { // the second when a mod keeps its Spot in allocated memory
     o.file = lower(pathOf(m).filename().u8string());
     capture::claim(o.file);
   }
@@ -339,23 +387,80 @@ void __cdecl hide(int32_t id) {
   if (id >= 0 && size_t(id) < opened.size())
     layout.hide(element(opened[id]), clockNow());
 }
+void fill(canvasapi_element &o, const Element &e, double t) {
+  o = {};
+  strncpy_s(o.key, e.key.c_str(), _TRUNCATE);
+  strncpy_s(o.label, e.label.c_str(), _TRUNCATE);
+  o.source = e.source, o.toast = e.toast, o.corner = e.corner, o.manage = e.manage, o.on = e.on, o.shown = e.shown;
+  const auto s = Layout::at(e, t);
+  o.x = e.held.x + s.dx, o.y = e.held.y + s.dy, o.w = e.held.w, o.h = e.held.h;
+}
 int32_t __cdecl list(canvasapi_element *out, int32_t room) {
   lock_guard<recursive_mutex> lock(gate);
   int32_t n = 0;
   double t = clockNow();
   for (auto e : layout.ordered()) {
-    if (n >= room || (e->toast && !e->on))
+    if (n >= room || e->ignored || (e->toast && !e->on))
       continue;
-    auto &o = out[n++];
-    o = {};
-    strncpy_s(o.key, e->key.c_str(), _TRUNCATE);
-    strncpy_s(o.label, e->label.c_str(), _TRUNCATE);
-    o.source = e->source, o.toast = e->toast, o.corner = e->corner, o.manage = e->manage, o.on = e->on,
-    o.shown = e->shown;
-    auto s = Layout::at(*e, t);
-    o.x = e->held.x + s.dx, o.y = e->held.y + s.dy, o.w = e->held.w, o.h = e->held.h;
+    fill(out[n++], *e, t);
   }
   return n;
+}
+// Everything that can be moved by hand: elements, and whatever else is drawn. Those have a passing name, "#" and a
+// number.
+int32_t __cdecl things(canvasapi_element *out, int32_t room) {
+  lock_guard<recursive_mutex> lock(gate);
+  now = capture::watched = clockNow();
+  int32_t n = 0;
+  for (auto &e : layout.all)
+    if (n < room && e->on && !e->toast && !e->ignored && (e->source != Captured || e->manage == ByHand))
+      fill(out[n++], *e, now);
+  vector<const capture::Track *> rest;
+  for (auto &t : capture::tracks)
+    if (capture::movable(t))
+      rest.push_back(&t);
+  sort(rest.begin(), rest.end(), [](auto *a, auto *b) { return a->id < b->id; });
+  for (auto *t : rest) {
+    if (n >= room)
+      break;
+    auto &o = out[n++];
+    o = {};
+    strncpy_s(o.key, ("#" + to_string(t->id)).c_str(), _TRUNCATE);
+    strncpy_s(o.label, t->owner->name.substr(0, t->owner->name.rfind('.')).c_str(), _TRUNCATE);
+    o.source = Captured, o.corner = -1, o.on = o.shown = 1;
+    o.x = t->box.x + t->at.dx, o.y = t->box.y + t->at.dy, o.w = t->box.w, o.h = t->box.h;
+  }
+  return n;
+}
+// Moves one of them, by pixels at 1080 lines. The key changes when the passing name becomes a lasting one.
+void __cdecl nudge(char key[96], float dx, float dy) {
+  lock_guard<recursive_mutex> lock(gate);
+  if (layout.W <= 0 || !isfinite(dx + dy))
+    return;
+  now = clockNow();
+  const float u = layout.unit();
+  auto *e = layout.find(key);
+  if (!e) {
+    auto *t = capture::track(key);
+    if (!t || t->claims || t->owner->ignored)
+      return;
+    e = &capture::pick(*t);
+    strncpy_s(key, 96, e->key.c_str(), _TRUNCATE);
+  } else if (e->manage != ByHand) {
+    if (!e->on || e->toast || e->source == Captured)
+      return;
+    const auto s = Layout::at(*e, now);
+    e->putX = s.alpha > 0 ? s.dx / u : 0, e->putY = s.alpha > 0 ? s.dy / u : 0;
+    e->manage = ByHand;
+  }
+  // Not off the screen. What the mod itself has partly outside may stay so.
+  auto inside = [](float put, float by, float at, float size, float end) {
+    const float low = min(put, -at), high = max(put, end - at - size);
+    return clamp(put + by, low, max(low, high));
+  };
+  e->putX = inside(e->putX, dx, e->held.x / u, e->held.w / u, layout.W / u);
+  e->putY = inside(e->putY, dy, e->held.y / u, e->held.h / u, layout.H / u);
+  changed();
 }
 void __cdecl move(const char *key, int32_t by) {
   lock_guard<recursive_mutex> lock(gate);
@@ -366,7 +471,11 @@ void __cdecl set_(const char *key, int32_t corner, int32_t manage) {
   lock_guard<recursive_mutex> lock(gate);
   if (auto e = layout.find(key)) {
     e->corner = clamp(corner, -1, Corners - 1);
-    e->manage = clamp(manage, 0, 2);
+    const bool was = e->manage == ByHand;
+    e->manage = clamp(manage, 0, was ? 3 : 2);
+    if (was && e->manage != ByHand && e->source == Captured)
+      e->on = false; // to be recognised anew, if it is of the kind that is arranged
+    capture::findPlaced();
     changed();
   }
 }
@@ -384,6 +493,8 @@ float __cdecl option(const char *name, float v, int32_t write) {
       capture::on = v != 0;
     if (n == "Updates")
       updates = v != 0;
+    if (n == "Toasts")
+      toasts = v != 0;
     if (n == "Gap")
       layout.gap = clamp(v, 0.f, 100.f);
     if (n == "Margin")
@@ -395,12 +506,18 @@ float __cdecl option(const char *name, float v, int32_t write) {
          : n == "Popups"          ? popups
          : n == "Capture"         ? capture::on
          : n == "Updates"         ? updates
+         : n == "Toasts"          ? toasts
          : n == "Gap"             ? layout.gap
          : n == "Margin"          ? layout.margin
          : n == "MenuKey"         ? menuKey
-                                  : 0;
+         : n == "Moved"
+             ? int(count_if(layout.all.begin(), layout.all.end(), [](auto &e) { return e->manage == ByHand; }))
+         : n == "Ignored" ? int(capture::ignored.size())
+                          : 0;
 }
-const canvasapi_api_v1 table{sizeof(canvasapi_api_v1), 1, open, place, hide, list, move, set_, option};
+#include "mods.hpp"
+const canvasapi_api_v1 table{
+    sizeof(canvasapi_api_v1), 1, open, place, hide, list, move, set_, option, mods::list, mods::ignore, things, nudge};
 
 // ---- every frame, every tick --------------------------------------------------------
 struct Cost { // development builds only: logged now and then, so the price is known from real play
@@ -544,7 +661,6 @@ string everyTick() {
 void VISE_CALL onTick(void *, double) { tell(everyTick()); }
 
 // ---- standing in for one lookup, to see scripts draw --------------------------------
-FARPROC(WINAPI *realProc)(HMODULE, LPCSTR) = GetProcAddress;
 FARPROC WINAPI procWrap(HMODULE m, LPCSTR name) {
   auto p = realProc(m, name);
   if (p && uintptr_t(name) > 0xffff && !strcmp(name, "vise_luau_set_ui_bridge")) {
@@ -619,6 +735,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1 *host, vise_plugin_info_v1 *info) {
   try {
     ini = pathOf((HMODULE)&__ImageBase).parent_path() / L"CanvasAPI.ini";
     load();
+    capture::findPlaced();
   } catch (...) {
     return VISE_ERR_INTERNAL;
   }

@@ -1,4 +1,4 @@
-# CanvasAPI 1.1.1
+# CanvasAPI 1.2.0
 
 **The shared layout framework for VISE HUD mods.** Every mod says what it wants to show and where. CanvasAPI gives each one its own place, so mods do not cover each other, do not fight over a corner, and get out of the way when the game has something important to show.
 
@@ -20,7 +20,11 @@ Two lines add it to a mod. It is optional: without CanvasAPI installed, the mod 
 - **Follows changing sizes.** When a panel grows, the others move along. When it goes away, the gap closes.
 - **Smooth.** Everything slides or fades in 0.2 seconds. Something new first appears in its final place, without a flash.
 - **The player decides.** F11 opens one menu for all mods: order, corner, spacing, panels or messages first, leave alone or hide. Choices are remembered.
+- **Move anything.** F11, "Move things": pick whatever a mod draws through VISE, push it around with the arrow keys, and it stays there. Also things that are not arranged by themselves, such as a gauge with a moving needle. Other mods make way for it.
+- **Ignore any mod.** F11 lists every mod that is loaded, also those of other loaders. An ignored one stays where it draws, and everything else is still arranged.
 - **Works with mods that never heard of it.** Small, steady HUD parts are recognised and arranged too.
+- **Ready-made messages.** A mod gives a title and a text, [in one call](#ready-made-messages); CanvasAPI draws the message, places it and takes it away.
+- **Message history.** Missed one? F11 lists the last hundred, with the time and the mod.
 - **Says when there is an update.** A short notice at the start, for CanvasAPI and for every mod that adds [one call](#update-notices). Can be switched off.
 - **C++ and Luau.** The same two lines, the same rules, one screen.
 
@@ -94,7 +98,7 @@ Your mod does not depend on CanvasAPI. A line for your own page: *"Works with Ca
 | Answer "your mod overlaps with X" | Mods stack, and the player can reorder them |
 | Write position settings and a menu for them | The player presses F11 and picks corner and order for every mod in one place |
 | Get covered by notices and button prompts | Your element slides away in 0.2 s, and back afterwards |
-| Build your own queue for pop-up messages | Pass one flag; messages stack next to the panels and wait when it is full |
+| Build your own pop-up messages, with a queue | [One call](#ready-made-messages) with title and text. Or draw them yourself and pass one flag; they stack and wait when it is full |
 | Hard-code around your own changing size | Pass the size you have now; the others move |
 
 ## Before and after
@@ -171,6 +175,36 @@ The drawing code did not change. You say where you would like to be and how larg
 
 Small, still panels are often arranged even if you add nothing, because CanvasAPI recognises them. The two lines make it exact, right from the first frame, and independent of guessing.
 
+## Ready-made messages
+
+Tell the player something without drawing anything. Give your mod's name, a title and a text:
+
+```
+My Mod
+Car saved
+It is in the garage at the beach.
+```
+
+C++, when it happens:
+
+```cpp
+static auto toast = (void(*)(const char*, const char*, const char*, float))GetProcAddress(GetModuleHandleA("CanvasAPI.asi"), "canvasapi_toast");
+if (toast) toast("My Mod", "Car saved", "It is in the garage at the beach.", 0);
+```
+
+Luau, when it happens:
+
+```lua
+if hasCanvas and Canvas.toast then Canvas.toast("My Mod", "Car saved", "It is in the garage at the beach.") end
+```
+
+- **Call it once for each message,** from anywhere in your mod, not only the HUD callback. It appears top right, after the panels, and makes way for the game like everything else.
+- **The last value is the time in seconds.** 0, or nothing in Luau, means as long as it takes to read: 5 to 12 seconds. `-1` shows nothing and only adds it to the history, for mods that draw their own messages.
+- **Title or text may be empty.** Long texts are wrapped, `\n` starts a new line. The limits are 48 bytes for the name, 120 for the title and 400 for the text; the rest is cut off.
+- **Five are shown at once,** the others wait their turn. The same message again while it is showing keeps it there longer instead of adding a second one.
+- **Players find it later** in F11, "Message history", which keeps the last hundred until the game is closed. They can switch the messages off there; the history still gets them.
+- **Without CanvasAPI 1.2.0 nothing is shown.** For something the player must see, add an `else` with your own drawing.
+
 ## Update notices
 
 Let your players know about a new version. CanvasAPI looks up your latest GitHub release once per start and, when it is newer, shows this on the right for ten seconds:
@@ -199,13 +233,14 @@ if hasCanvas and Canvas.update and checkForUpdates then Canvas.update("My Mod", 
 ## Install it to play
 
 1. Close the game.
-2. Download [CanvasAPI-1.1.1.zip](release/CanvasAPI-1.1.1.zip), and copy its `plugins` and `scripts` folders into the `bin` folder that has `vise_core.dll`.
+2. Download [CanvasAPI-1.2.0.zip](release/CanvasAPI-1.2.0.zip), and copy its `plugins` and `scripts` folders into the `bin` folder that has `vise_core.dll`.
 3. In the game, press F11.
 
 Keep the file names as they are. Settings, controller and removing it: [docs/DETAILS.md](docs/DETAILS.md).
 
 ## Good to know
 
+- A mod looks wrong or cannot be clicked? F11, "Mods", and set it to Ignore.
 - Making way for the game works on build 1.0.2.1 only. On another build that part switches itself off, and the rest keeps working.
 - To see notices, CanvasAPI reads the game's interface from memory. It never writes to it.
 - A mod without the two lines has to be recognised first, so it can overlap for about a second when it appears.

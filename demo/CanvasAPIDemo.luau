@@ -1,10 +1,11 @@
--- CanvasAPI demo: a panel that stays and changes size, and short messages, in two corners.
+-- CanvasAPI demo: a panel that stays and changes size, short messages in two corners, and now and then
+-- a ready-made message, which CanvasAPI draws and keeps in the history of its menu.
 -- F11 opens the CanvasAPI menu: "Persistent on top" says which of the two keeps the edge.
 local Canvas = require("canvasapi")
 local PANEL, LOW_PANEL = { label = "Demo panel" }, { label = "Demo panel, low" }
 local MESSAGE = { toast = true, label = "Demo messages" }
 local W, LINE = 260, 22
-local time, count, messages = 0, 0, {}
+local time, count, ready, messages = 0, 0, 0, {}
 
 vise.on_tick(function(dt)
     time += dt
@@ -12,6 +13,10 @@ vise.on_tick(function(dt)
         count += 1
         local low = count % 2 == 0
         table.insert(messages, { key = "demo_message_" .. count, text = "Message " .. count, till = time + 5, low = low })
+    end
+    if Canvas.toast and time > ready * 12 + 3 then
+        ready += 1
+        Canvas.toast("CanvasAPI demo", "Ready-made number " .. ready, "One call with a title and a text. F11, Message history lists them all.")
     end
     if messages[1] and time > messages[1].till then table.remove(messages, 1) end
 end)

@@ -17,7 +17,8 @@ Find every HUD callback (`register_hud` in C++, `vise.ui.on_hud` in Luau) and ev
 | Kind | Examples | Do |
 |---|---|---|
 | Persistent element | gauge, clock, status panel, minimap extra | One wish, message flag 0 |
-| Message | toast, pick-up text, notification | One wish per message on screen, message flag 1 |
+| Message, plain text | "Saved", "Garage is full" | [Ready-made message](#ready-made-messages): one call, no drawing. Or as below |
+| Message with its own look | toast with a picture or progress bar, pick-up text | One wish per message on screen, message flag 1 |
 | Belongs to the whole screen or the world | menu, crosshair, marker over a car, full-screen tint | Leave as it is |
 
 Parts that must stay together, such as a panel with its icon and text, are one element. Panels in different corners are separate elements.
@@ -92,6 +93,27 @@ local x, y, alpha = wishX, wishY, 1
 if hasCanvas then x, y, alpha = Canvas.place("my_mod_msg_" .. m.number, x, y, w, h, MESSAGE) end
 ```
 
+## Ready-made messages
+
+CanvasAPI 1.2.0 and later draws plain messages itself: mod name, title, text, top right. Use it for new messages, and for existing ones that are only text. Keep the mod's own drawing as the `else`, for players without CanvasAPI.
+
+```cpp
+static auto toast = (void(*)(const char*, const char*, const char*, float))GetProcAddress(GetModuleHandleA("CanvasAPI.asi"), "canvasapi_toast");
+if (toast) toast("My Mod", "Car saved", "It is in the garage.", 0);
+else showOwnMessage("Car saved"); // what the mod did before, if anything
+```
+
+```lua
+if hasCanvas and Canvas.toast then Canvas.toast("My Mod", "Car saved", "It is in the garage.")
+else showOwnMessage("Car saved") end
+```
+
+- **Call it once, when it happens:** from a tick, a key, an event or the HUD callback, on any thread. It needs no key and no place. In C++ the first call must come after all plugins are loaded, so not from `vise_plugin_init`: the `static` line looks only once.
+- **Last value:** seconds. 0, or left out in Luau, is long enough to read. `-1` adds it to the message history in F11 and shows nothing: use that next to a message the mod draws itself.
+- **Text is UTF-8.** Title or text may be `""`. Bytes at most: name 48, title 120, text 400. `\n` starts a new line.
+- **Use the same mod name everywhere,** also for `update`. The player reads it in the history.
+- **Say it once.** Report what happened, not a value that changes: that is a panel.
+
 ## Alpha
 
 Alpha is 1 except while an element fades because there is no room, and in scripts on the first frame or two of a new element, where it is 0 until the place is known. At 0 the place is far off the screen, so drawing there is harmless. Multiply it into the element's own alpha for a smooth fade.
@@ -146,6 +168,8 @@ In C++ the two lines have no options. When `label`, `priority` or `max_w` / `max
 | Player's order is lost after an update | The key changed |
 | Other parts of the mod overlap again | They do not ask, see "All or nothing per file" |
 | No update notice | Look for the mod's name in `vise.log`; the project needs a published release |
+| No ready-made message | CanvasAPI is older than 1.2.0, `toast` was looked up before the plugins were loaded, or the player switched messages off: F11, "Message history" has it then |
+| Never moves, and is not in the F11 list | The player ignores the mod: F11, "Mods" |
 | Never moves | It wants a free place, which is right. Test with the demo panel |
 
 How places are chosen, and the limits: [docs/DETAILS.md](docs/DETAILS.md).

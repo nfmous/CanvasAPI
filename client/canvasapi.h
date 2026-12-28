@@ -23,6 +23,18 @@ typedef struct canvasapi_element { // for menus
   int32_t toast, corner, manage, on, shown;
   float x, y, w, h; // where it is drawn
 } canvasapi_element;
+enum { // what CanvasAPI knows of a mod
+  CANVASAPI_MOD_ABSENT = -1, // ignored, but not loaded now
+  CANVASAPI_MOD_QUIET,       // has drawn nothing yet
+  CANVASAPI_MOD_DRAWS,       // recognised from its drawing
+  CANVASAPI_MOD_ASKS,        // asks for its places
+  CANVASAPI_MOD_UNSEEN       // draws in a way that is not seen, so it is never moved
+};
+typedef struct canvasapi_mod { // for menus
+  char file[260];
+  int32_t kind; // 0 VISE plugin, 1 script, 2 plugin of another loader
+  int32_t state, ignored;
+} canvasapi_mod;
 typedef struct canvasapi_api_v1 {
   uint32_t size, version;
   // label may be null. module is any address inside your plugin.
@@ -34,6 +46,13 @@ typedef struct canvasapi_api_v1 {
   void(__cdecl *move)(const char *key, int32_t by);
   void(__cdecl *set)(const char *key, int32_t corner, int32_t manage);
   float(__cdecl *option)(const char *name, float value, int32_t write);
+  // Since 1.2.0, so check size first. look: 1 looks for mods anew, 0 only brings what is known up to date.
+  int32_t(__cdecl *mods)(canvasapi_mod *out, int32_t room, int32_t look);
+  void(__cdecl *ignore)(const char *file, int32_t on);
+  // Everything that can be moved by hand, and moving it, by pixels at 1080 lines. The key may change on the first move.
+  // manage is 3 for what was moved; set() with 0 puts it back.
+  int32_t(__cdecl *things)(canvasapi_element *out, int32_t room);
+  void(__cdecl *nudge)(char key[96], float dx, float dy);
 } canvasapi_api_v1;
 }
 namespace canvasapi {
